@@ -1,0 +1,13 @@
+---
+- hosts: hetzner_vm
+  become: true
+  vars:
+    k3s_channel: "stable"
+    k3s_version: ""
+    k3s_helm_install: true
+  roles:
+    - role: k3s_install
+      vars:
+        k3s_channel: "{{ k3s_channel }}"
+        k3s_version: "{{ k3s_version }}"
+        k3s_helm_install: "{{ k3s_helm_install }}"

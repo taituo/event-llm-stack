@@ -1,0 +1,83 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - name: forge-orders
+            path: apps/orders/producer
+          - name: scribe-orders
+            path: apps/orders/consumer
+          - name: herald-alerts
+            path: apps/herald
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.service.path }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.service.name }}:${{ github.sha }}
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.service.name }}:latest
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.29.4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_CONTENT }}" > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Substitute image tags
+        run: |
+          find infra -name '*.yaml' -print0 | xargs -0 sed -i "s|ghcr.io/taituo/|${{ env.IMAGE_PREFIX }}/|g"
+
+      - name: Apply manifests
+        run: |
+          kubectl apply -k infra
+
+      - name: Wait for deployments
+        run: |
+          kubectl rollout status deployment/forge-orders -n event-llm
+          kubectl rollout status deployment/scribe-orders -n event-llm
+          kubectl rollout status deployment/herald-alerts -n event-llm

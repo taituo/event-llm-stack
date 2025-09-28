@@ -1,0 +1,4 @@
+kafka-python==2.0.2
+langchain==0.2.14
+langchain-aws==0.1.7
+requests==2.32.3

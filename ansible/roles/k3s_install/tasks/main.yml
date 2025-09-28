@@ -1,0 +1,57 @@
+---
+- name: Ensure base packages are present
+  ansible.builtin.package:
+    name:
+      - curl
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+    state: present
+
+- name: Install k3s
+  ansible.builtin.shell: |
+    curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL="{{ k3s_channel }}" INSTALL_K3S_VERSION="{{ k3s_version }}" sh -
+  args:
+    creates: /usr/local/bin/kubectl
+
+- name: Wait for k3s service to become active
+  ansible.builtin.service:
+    name: k3s
+    state: started
+    enabled: true
+
+- name: Copy kubeconfig to control user
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/k3s.yaml
+  register: kubeconfig_raw
+
+- name: Write kubeconfig locally
+  ansible.builtin.copy:
+    dest: "{{ k3s_kubeconfig_path | default('~/k3s.yaml') }}"
+    content: "{{ kubeconfig_raw.content | b64decode }}"
+    mode: '0600'
+
+- name: Adjust kubeconfig server host
+  ansible.builtin.replace:
+    path: "{{ k3s_kubeconfig_path | default('~/k3s.yaml') }}"
+    regexp: 'https://127.0.0.1:6443'
+    replace: "https://{{ k3s_api_endpoint | default(hostvars[inventory_hostname]['ansible_host']) }}:6443"
+
+- name: Install Helm binary when requested
+  when: k3s_helm_install | bool
+  block:
+    - name: Download Helm install script
+      ansible.builtin.get_url:
+        url: https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+        dest: /tmp/get-helm.sh
+        mode: '0755'
+
+    - name: Run Helm install script
+      ansible.builtin.command:
+        cmd: /tmp/get-helm.sh
+      args:
+        creates: /usr/local/bin/helm
+
+- name: Output kubeconfig path
+  ansible.builtin.debug:
+    msg: "Kubeconfig written to {{ k3s_kubeconfig_path | default('~/k3s.yaml') }}"

@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: herald-alerts
+  namespace: event-llm
+  labels:
+    app: herald-alerts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: herald-alerts
+  template:
+    metadata:
+      labels:
+        app: herald-alerts
+    spec:
+      containers:
+        - name: herald
+          image: ghcr.io/taituo/herald-alerts:latest
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.event-llm.svc.cluster.local:9092
+            - name: DISCORD_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: discord-webhook
+                  key: url

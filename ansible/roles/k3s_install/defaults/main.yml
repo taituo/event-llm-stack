@@ -1,0 +1,6 @@
+---
+k3s_channel: "stable"
+k3s_version: ""
+k3s_api_endpoint: ""
+k3s_kubeconfig_path: "~/k3s.yaml"
+k3s_helm_install: true

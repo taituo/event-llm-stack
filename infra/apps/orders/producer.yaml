@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-orders
+  namespace: event-llm
+  labels:
+    app: forge-orders
+    domain: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forge-orders
+  template:
+    metadata:
+      labels:
+        app: forge-orders
+        domain: orders
+    spec:
+      containers:
+        - name: producer
+          image: ghcr.io/taituo/forge-orders:latest
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.event-llm.svc.cluster.local:9092
+            - name: ORDERS_TOPIC
+              value: orders.raw

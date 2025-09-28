@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scribe-orders
+  namespace: event-llm
+  labels:
+    app: scribe-orders
+    domain: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scribe-orders
+  template:
+    metadata:
+      labels:
+        app: scribe-orders
+        domain: orders
+    spec:
+      containers:
+        - name: consumer
+          image: ghcr.io/taituo/scribe-orders:latest
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.event-llm.svc.cluster.local:9092
+            - name: ORDERS_INPUT_TOPIC
+              value: orders.raw
+            - name: ORDERS_ALERT_TOPIC
+              value: alerts.orders
+            - name: BEDROCK_MODEL_ID
+              value: anthropic.claude-3-haiku-20240307-v1:0
+            - name: AWS_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_REGION
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: LANGFLOW_URL
+              value: http://langflow.event-llm.svc.cluster.local:7860
+            - name: LANGFLOW_FLOW_ID
+              value: explain_anomaly

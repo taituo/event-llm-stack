@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: event-llm
+resources:
+  - bootstrap/topics-job.yaml
+  - kafka/kafka-ui.yaml
+  - apps/orders/producer.yaml
+  - apps/orders/consumer.yaml
+  - apps/herald.yaml
+  - langflow/deployment.yaml
+  - langflow/secret-template.yaml
+  - apps/discord-webhook-secret.yaml

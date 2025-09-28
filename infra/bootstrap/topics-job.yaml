@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-bootstrap-topics
+  namespace: event-llm
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: topic-bootstrapper
+          image: bitnami/kafka:3.7.0
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              IFS=',' read -ra TOPICS <<< "${TOPIC_LIST}"
+              for topic in "${TOPICS[@]}"; do
+                kafka-topics.sh --create \
+                  --if-not-exists \
+                  --topic "$topic" \
+                  --partitions ${KAFKA_PARTITIONS:-3} \
+                  --replication-factor 1 \
+                  --bootstrap-server ${KAFKA_BOOTSTRAP:-kafka.event-llm.svc.cluster.local:9092}
+              done
+          env:
+            - name: TOPIC_LIST
+              value: "orders.raw,orders.features,orders.anomalies,alerts.orders,logs.raw,logs.windows,logs.anomalies,alerts.logs,sensors.raw,sensors.features,sensors.anomalies,alerts.sensors,metrics.events,dlq.orders,dlq.logs,dlq.sensors"
+            - name: KAFKA_BOOTSTRAP
+              value: "kafka.event-llm.svc.cluster.local:9092"

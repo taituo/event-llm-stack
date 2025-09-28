@@ -1,0 +1,11 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kafka-ui
+  namespace: kube-system
+spec:
+  chart: oci://ghcr.io/provectus/kafka-ui/kafka-ui-chart
+  targetNamespace: event-llm
+  set:
+    envs.config.KAFKA_CLUSTERS_0_NAME: "local"
+    envs.config.KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka.event-llm.svc.cluster.local:9092"
